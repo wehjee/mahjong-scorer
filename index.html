@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🀄 SG/MY Mahjong Scorer</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&family=DM+Mono:wght@400;500&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0a06;
+    --surface: #1a1108;
+    --surface2: #241809;
+    --surface3: #2e2010;
+    --gold: #c9a84c;
+    --gold-light: #e8c96a;
+    --gold-dim: #8a6e30;
+    --red: #c0392b;
+    --red-light: #e74c3c;
+    --green: #27ae60;
+    --green-light: #2ecc71;
+    --text: #f0e6d0;
+    --text-dim: #9e8e6e;
+    --border: #3a2a10;
+    --border-gold: #5a4020;
+    --tile-bg: #faf0dc;
+    --tile-shadow: rgba(0,0,0,0.6);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    background-image:
+      radial-gradient(ellipse at 20% 20%, rgba(201,168,76,0.06) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 80%, rgba(192,57,43,0.06) 0%, transparent 50%);
+  }
+
+  /* HEADER */
+  header {
+    text-align: center;
+    padding: 2.5rem 1rem 1.5rem;
+    border-bottom: 1px solid var(--border-gold);
+    position: relative;
+    overflow: hidden;
+  }
+  header::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(201,168,76,0.08) 0%, transparent 100%);
+    pointer-events: none;
+  }
+  .header-tiles {
+    font-size: 2rem;
+    letter-spacing: 0.3rem;
+    margin-bottom: 0.5rem;
+    opacity: 0.7;
+  }
+  header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.8rem, 5vw, 3rem);
+    font-weight: 900;
+    color: var(--gold-light);
+    letter-spacing: 0.05em;
+    text-shadow: 0 0 40px rgba(201,168,76,0.4);
+  }
+  header h1 span {
+    color: var(--red-light);
+  }
+  header p {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    margin-top: 0.3rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+
+  /* LAYOUT */
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 1.5rem 1rem 4rem;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+  }
+  @media (max-width: 700px) {
+    .container { grid-template-columns: 1fr; }
+  }
+  .full-width { grid-column: 1 / -1; }
+
+  /* PANEL */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border-gold);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .panel-header {
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border-gold);
+    padding: 0.75rem 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .panel-header h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1rem;
+    color: var(--gold);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+  .panel-body { padding: 1.25rem; }
+
+  /* PLAYERS SETUP */
+  .players-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+  }
+  .player-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    transition: border-color 0.2s;
+  }
+  .player-card.is-dealer { border-color: var(--gold-dim); }
+  .player-card label {
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .dealer-badge {
+    background: var(--gold);
+    color: var(--bg);
+    font-size: 0.55rem;
+    padding: 0.1rem 0.35rem;
+    border-radius: 2px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+  }
+  .player-card input {
+    background: var(--surface3);
+    border: 1px solid var(--border-gold);
+    border-radius: 2px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.85rem;
+    padding: 0.4rem 0.6rem;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .player-card input:focus { border-color: var(--gold); }
+  .player-score {
+    font-size: 1.1rem;
+    font-weight: 500;
+    color: var(--gold-light);
+    text-align: right;
+  }
+  .player-score.negative { color: var(--red-light); }
+  .player-score.positive { color: var(--green-light); }
+
+  /* WIND INDICATOR */
+  .wind-row {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+    flex-wrap: wrap;
+  }
+  .wind-chip {
+    font-size: 0.7rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: 2px;
+    border: 1px solid var(--border-gold);
+    color: var(--text-dim);
+    background: var(--surface3);
+    letter-spacing: 0.08em;
+  }
+
+  /* ROUND BUILDER */
+  .round-section { margin-bottom: 1.25rem; }
+  .round-section h3 {
+    font-size: 0.65rem;
+    color: var(--gold-dim);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: 0.6rem;
+    padding-bottom: 0.3rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* SELECT */
+  select {
+    background: var(--surface3);
+    border: 1px solid var(--border-gold);
+    border-radius: 2px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.8rem;
+    padding: 0.45rem 0.7rem;
+    outline: none;
+    cursor: pointer;
+    width: 100%;
+  }
+  select:focus { border-color: var(--gold); }
+
+  /* CHECKBOXES / TOGGLES */
+  .toggle-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.4rem;
+  }
+  .toggle-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 0.45rem 0.6rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    user-select: none;
+  }
+  .toggle-item:hover { border-color: var(--border-gold); }
+  .toggle-item.active {
+    background: var(--surface3);
+    border-color: var(--gold-dim);
+  }
+  .toggle-item input { display: none; }
+  .toggle-dot {
+    width: 12px; height: 12px;
+    border-radius: 2px;
+    border: 1.5px solid var(--border-gold);
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+  }
+  .toggle-item.active .toggle-dot {
+    background: var(--gold);
+    border-color: var(--gold);
+  }
+  .toggle-dot::after {
+    content: '✓';
+    font-size: 8px;
+    color: var(--bg);
+    display: none;
+  }
+  .toggle-item.active .toggle-dot::after { display: block; }
+  .toggle-label {
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    flex: 1;
+    line-height: 1.3;
+  }
+  .toggle-item.active .toggle-label { color: var(--text); }
+  .toggle-tai {
+    font-size: 0.65rem;
+    color: var(--gold-dim);
+    font-weight: 500;
+  }
+  .toggle-item.active .toggle-tai { color: var(--gold); }
+
+  /* COUNTERS */
+  .counter-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 0.45rem 0.6rem;
+    margin-bottom: 0.4rem;
+  }
+  .counter-label { font-size: 0.72rem; color: var(--text-dim); }
+  .counter-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .counter-btn {
+    width: 24px; height: 24px;
+    background: var(--surface3);
+    border: 1px solid var(--border-gold);
+    border-radius: 2px;
+    color: var(--gold);
+    font-size: 1rem;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    line-height: 1;
+    transition: all 0.1s;
+  }
+  .counter-btn:hover { background: var(--border-gold); }
+  .counter-val {
+    font-size: 0.9rem;
+    color: var(--text);
+    min-width: 1.5rem;
+    text-align: center;
+  }
+
+  /* TAI DISPLAY */
+  .tai-display {
+    background: var(--surface2);
+    border: 1px solid var(--border-gold);
+    border-radius: 3px;
+    padding: 1rem 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+  }
+  .tai-big {
+    font-family: 'Playfair Display', serif;
+    font-size: 2.5rem;
+    font-weight: 900;
+    color: var(--gold-light);
+    line-height: 1;
+    text-shadow: 0 0 20px rgba(201,168,76,0.5);
+  }
+  .tai-label {
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-top: 0.2rem;
+  }
+  .payout-info {
+    text-align: right;
+  }
+  .payout-amount {
+    font-size: 1.4rem;
+    color: var(--green-light);
+    font-weight: 500;
+  }
+  .payout-label {
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+  }
+
+  /* WARNING */
+  .tai-warning {
+    font-size: 0.7rem;
+    color: var(--red-light);
+    background: rgba(192,57,43,0.1);
+    border: 1px solid rgba(192,57,43,0.3);
+    border-radius: 2px;
+    padding: 0.4rem 0.7rem;
+    margin-bottom: 1rem;
+    display: none;
+  }
+  .tai-warning.show { display: block; }
+
+  /* SUBMIT BTN */
+  .btn {
+    width: 100%;
+    padding: 0.8rem;
+    font-family: 'Playfair Display', serif;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--gold-dim), var(--gold));
+    color: var(--bg);
+  }
+  .btn-primary:hover {
+    background: linear-gradient(135deg, var(--gold), var(--gold-light));
+    transform: translateY(-1px);
+    box-shadow: 0 4px 20px rgba(201,168,76,0.3);
+  }
+  .btn-primary:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+  }
+  .btn-secondary {
+    background: transparent;
+    border: 1px solid var(--border-gold);
+    color: var(--text-dim);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    padding: 0.5rem;
+    margin-top: 0.5rem;
+  }
+  .btn-secondary:hover { border-color: var(--gold-dim); color: var(--text); }
+
+  /* PAYMENT BREAKDOWN */
+  .payment-breakdown {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+    margin-top: 1rem;
+    display: none;
+  }
+  .payment-breakdown.show { display: block; }
+  .payment-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.55rem 0.9rem;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.78rem;
+  }
+  .payment-row:last-child { border-bottom: none; }
+  .payment-row .pays { color: var(--text-dim); }
+  .payment-row .amount-pos { color: var(--green-light); font-weight: 500; }
+  .payment-row .amount-neg { color: var(--red-light); font-weight: 500; }
+
+  /* HISTORY */
+  .history-list { display: flex; flex-direction: column; gap: 0.5rem; max-height: 400px; overflow-y: auto; }
+  .history-entry {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 0.7rem 0.9rem;
+    font-size: 0.75rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+  .history-entry .round-num {
+    color: var(--gold-dim);
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    flex-shrink: 0;
+  }
+  .history-entry .round-desc { color: var(--text); flex: 1; line-height: 1.5; }
+  .history-entry .round-desc .hand-tags { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.3rem; }
+  .hand-tag {
+    font-size: 0.6rem;
+    background: var(--surface3);
+    border: 1px solid var(--border-gold);
+    color: var(--gold-dim);
+    padding: 0.1rem 0.35rem;
+    border-radius: 2px;
+    letter-spacing: 0.05em;
+  }
+  .history-entry .round-tai {
+    color: var(--gold);
+    font-weight: 500;
+    font-size: 0.8rem;
+    flex-shrink: 0;
+  }
+
+  /* SCOREBOARD */
+  .scoreboard {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .score-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.9rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    transition: all 0.3s;
+  }
+  .score-row.is-dealer { border-color: var(--gold-dim); }
+  .score-row .rank {
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    width: 1.2rem;
+    text-align: center;
+  }
+  .score-row .name {
+    flex: 1;
+    font-size: 0.85rem;
+  }
+  .score-row .wind {
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    min-width: 2rem;
+  }
+  .score-row .net {
+    font-size: 1rem;
+    font-weight: 500;
+    min-width: 4rem;
+    text-align: right;
+  }
+  .score-row .net.pos { color: var(--green-light); }
+  .score-row .net.neg { color: var(--red-light); }
+  .score-row .net.zero { color: var(--text-dim); }
+
+  /* ROUND COUNTER */
+  .round-indicator {
+    text-align: center;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding: 0.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .round-indicator span { color: var(--gold); }
+
+  /* SPECIAL HAND */
+  .special-select-row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .special-tag {
+    font-size: 0.65rem;
+    background: rgba(192,57,43,0.15);
+    border: 1px solid rgba(192,57,43,0.4);
+    color: var(--red-light);
+    padding: 0.2rem 0.5rem;
+    border-radius: 2px;
+    display: none;
+  }
+  .special-tag.show { display: inline-block; }
+
+  .empty-history {
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 0.75rem;
+    padding: 2rem;
+    letter-spacing: 0.1em;
+  }
+
+  /* ORNAMENTS */
+  .ornament { color: var(--gold-dim); font-size: 0.8rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-tiles">🀇 🀙 🀅 🀄 🀆</div>
+  <h1>Mahjong <span>Scoring</span> Calculator</h1>
+  <p>Singaporean · Malaysian</p>
+</header>
+
+<div class="container">
+
+  <!-- LEFT COLUMN -->
+  <div style="display:flex;flex-direction:column;gap:1.5rem;">
+
+    <!-- PLAYERS -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="ornament">◆</span>
+        <h2>Players & Scoreboard</h2>
+      </div>
+      <div class="panel-body">
+        <div class="round-indicator">Round <span id="roundNum">1</span> &nbsp;·&nbsp; <span id="dealerWind">East Wind</span></div>
+        <div style="margin-top:1rem;" class="scoreboard" id="scoreboard"></div>
+        <button class="btn btn-secondary" onclick="resetGame()">↺ Reset Game</button>
+      </div>
+    </div>
+
+    <!-- PLAYER NAMES -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="ornament">◆</span>
+        <h2>Player Names</h2>
+      </div>
+      <div class="panel-body">
+        <div class="players-grid" id="playerSetup"></div>
+        <div class="wind-row" id="windRow"></div>
+      </div>
+    </div>
+
+    <!-- HISTORY -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="ornament">◆</span>
+        <h2>Round History</h2>
+      </div>
+      <div class="panel-body">
+        <div class="history-list" id="historyList">
+          <div class="empty-history">No rounds played yet</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT COLUMN -->
+  <div style="display:flex;flex-direction:column;gap:1.5rem;">
+
+    <!-- ROUND BUILDER -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="ornament">◆</span>
+        <h2>Record Round</h2>
+      </div>
+      <div class="panel-body">
+
+        <!-- Winner -->
+        <div class="round-section">
+          <h3>Winner</h3>
+          <select id="winnerSelect" onchange="updatePreview()">
+            <option value="">— Select winner —</option>
+          </select>
+        </div>
+
+        <!-- Win type -->
+        <div class="round-section">
+          <h3>Win Type</h3>
+          <select id="winType" onchange="updatePreview()">
+            <option value="discard">Discard Win (放炮)</option>
+            <option value="zimo">Self-Draw (自摸)</option>
+          </select>
+        </div>
+
+        <!-- Discarder (shown only if discard) -->
+        <div class="round-section" id="discarderSection">
+          <h3>Discarder (放炮者)</h3>
+          <select id="discarderSelect" onchange="updatePreview()">
+            <option value="">— Select discarder —</option>
+          </select>
+        </div>
+
+        <!-- Hand type -->
+        <div class="round-section">
+          <h3>Hand Type</h3>
+          <div class="special-select-row">
+            <select id="handType" onchange="onHandTypeChange()">
+              <option value="normal">Normal Hand</option>
+              <option value="special">Special Hand</option>
+            </select>
+            <span class="special-tag" id="specialTag">SPECIAL</span>
+          </div>
+        </div>
+
+        <!-- Special hand picker -->
+        <div class="round-section" id="specialSection" style="display:none;">
+          <h3>Special Hand</h3>
+          <select id="specialHand" onchange="updatePreview()">
+            <option value="thirteen_orphans">Thirteen Orphans (十三幺) — 13 tai</option>
+            <option value="thirteen_orphans_zimo">Thirteen Orphans Self-Draw — 26 tai</option>
+            <option value="all_honours">All Honours (字一色) — 4 tai</option>
+            <option value="nine_gates">Nine Gates (九莲宝灯) — 10 tai</option>
+            <option value="four_kongs">Four Kongs (杠上花) — 8 tai</option>
+            <option value="heavenly">Heavenly Hand (天胡) — 13 tai</option>
+            <option value="earthly">Earthly Hand (地胡) — 13 tai</option>
+          </select>
+        </div>
+
+        <!-- Normal hand elements -->
+        <div id="normalSection">
+          <div class="round-section">
+            <h3>Hand Elements</h3>
+            <div class="toggle-grid" id="handElements"></div>
+          </div>
+
+          <!-- Bonus tiles -->
+          <div class="round-section">
+            <h3>Bonus Tiles (花牌)</h3>
+            <div class="counter-row">
+              <span class="counter-label">🌸 Flower / Season tiles</span>
+              <div class="counter-controls">
+                <button class="counter-btn" onclick="adjustCounter('flowers', -1)">−</button>
+                <span class="counter-val" id="flowersVal">0</span>
+                <button class="counter-btn" onclick="adjustCounter('flowers', 1)">+</button>
+              </div>
+            </div>
+            <div class="counter-row">
+              <span class="counter-label">🐱 Animal tiles (猫鼠鸡蜈蚣)</span>
+              <div class="counter-controls">
+                <button class="counter-btn" onclick="adjustCounter('animals', -1)">−</button>
+                <span class="counter-val" id="animalsVal">0</span>
+                <button class="counter-btn" onclick="adjustCounter('animals', 1)">+</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stake -->
+        <div class="round-section">
+          <h3>Stake — 1 Tai Value</h3>
+          <div style="display:flex;align-items:center;gap:0.5rem;">
+            <span style="color:var(--gold-dim);font-size:1rem;">$</span>
+            <input type="number" id="stakeInput" value="1" min="0.01" step="0.01"
+              style="background:var(--surface3);border:1px solid var(--border-gold);border-radius:2px;color:var(--text);font-family:'DM Mono',monospace;font-size:0.9rem;padding:0.45rem 0.6rem;width:100%;outline:none;"
+              oninput="updatePreview()" onfocus="this.style.borderColor='var(--gold)'" onblur="this.style.borderColor='var(--border-gold)'" />
+            <span style="color:var(--text-dim);font-size:0.7rem;white-space:nowrap;">per tai</span>
+          </div>
+        </div>
+
+        <!-- TAI DISPLAY -->
+        <div class="tai-display">
+          <div>
+            <div class="tai-big" id="taiCount">0</div>
+            <div class="tai-label">台 · Tai</div>
+          </div>
+          <div class="payout-info">
+            <div class="payout-amount" id="basePayoutDisplay">$0</div>
+            <div class="payout-label">base payout</div>
+          </div>
+        </div>
+
+        <div class="tai-warning" id="taiWarning">⚠ Minimum 1 tai required to win</div>
+
+        <!-- Payment preview -->
+        <div class="payment-breakdown" id="paymentBreakdown">
+          <div class="payment-row" style="background:var(--surface3); font-size:0.65rem; letter-spacing:0.12em; text-transform:uppercase; color:var(--gold-dim);">
+            <span>Payment Breakdown</span>
+            <span>Amount</span>
+          </div>
+          <div id="paymentRows"></div>
+        </div>
+
+        <button class="btn btn-primary" id="submitBtn" style="margin-top:1rem;" onclick="submitRound()" disabled>
+          Record Round
+        </button>
+
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────────────────────────
+const WINDS = ['East (东)', 'South (南)', 'West (西)', 'North (北)'];
+const WIND_SHORT = ['东', '南', '西', '北'];
+
+const HAND_ELEMENTS = [
+  { id: 'all_pong',    label: 'All Pong',     labelCN: '对对胡',  tai: 2 },
+  { id: 'full_flush',  label: 'Full Flush',   labelCN: '清一色',  tai: 4 },
+  { id: 'mixed_flush', label: 'Mixed Flush',  labelCN: '混一色',  tai: 2 },
+  { id: 'chow_hand',   label: 'Chow Hand',    labelCN: '平胡',    tai: 1 },
+  { id: 'clean_hand',  label: 'Clean Hand',   labelCN: '无花',    tai: 1 },
+];
+
+const SPECIAL_HANDS = {
+  thirteen_orphans:      13,
+  thirteen_orphans_zimo: 26,
+  all_honours:            4,
+  nine_gates:            10,
+  four_kongs:             8,
+  heavenly:              13,
+  earthly:               13,
+};
+
+// Mutually exclusive hand elements
+const MUTEX = {
+  full_flush:  ['mixed_flush'],
+  mixed_flush: ['full_flush'],
+  all_pong:    ['chow_hand'],
+  chow_hand:   ['all_pong'],
+};
+
+// ─── PERSISTENCE ─────────────────────────────────────────────────────────────
+const DEFAULT_STATE = {
+  players: ['Player 1', 'Player 2', 'Player 3', 'Player 4'],
+  scores: [0, 0, 0, 0],
+  dealer: 0,
+  round: 1,
+  history: [],
+  counters: { flowers: 0, animals: 0 },
+  savedStake: 1,
+};
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem('mahjong_state');
+    if (saved) return { ...DEFAULT_STATE, ...JSON.parse(saved) };
+  } catch(e) {}
+  return { ...DEFAULT_STATE };
+}
+
+function saveState() {
+  try {
+    localStorage.setItem('mahjong_state', JSON.stringify({
+      players: state.players,
+      scores: state.scores,
+      dealer: state.dealer,
+      round: state.round,
+      history: state.history,
+      counters: state.counters,
+      savedStake: getStake(),
+    }));
+  } catch(e) {}
+}
+
+const _loaded = loadState();
+let state = {
+  ..._loaded,
+  activeElements: new Set(),
+};
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+function init() {
+  document.getElementById('stakeInput').value = state.savedStake || 1;
+  renderPlayerSetup();
+  renderHandElements();
+  renderWinnerSelect();
+  renderDiscarderSelect();
+  renderScoreboard();
+  renderHistory();
+  updatePreview();
+}
+
+// ─── PLAYER SETUP ────────────────────────────────────────────────────────────
+function renderPlayerSetup() {
+  const el = document.getElementById('playerSetup');
+  el.innerHTML = state.players.map((p, i) => `
+    <div class="player-card ${i === state.dealer ? 'is-dealer' : ''}">
+      <label>
+        Player ${i+1}
+        ${i === state.dealer ? '<span class="dealer-badge">DEALER</span>' : ''}
+      </label>
+      <input type="text" value="${p}" onchange="state.players[${i}]=this.value; saveState(); refreshAll()" />
+    </div>
+  `).join('');
+
+  const wr = document.getElementById('windRow');
+  wr.innerHTML = state.players.map((p, i) =>
+    `<span class="wind-chip">${p}: ${WIND_SHORT[(i - state.dealer + 4) % 4]}</span>`
+  ).join('');
+}
+
+function refreshAll() {
+  renderPlayerSetup();
+  renderWinnerSelect();
+  renderDiscarderSelect();
+  renderScoreboard();
+}
+
+// ─── HAND ELEMENTS ───────────────────────────────────────────────────────────
+function renderHandElements() {
+  const el = document.getElementById('handElements');
+  el.innerHTML = HAND_ELEMENTS.map(h => `
+    <div class="toggle-item ${state.activeElements.has(h.id) ? 'active' : ''}" onclick="toggleElement('${h.id}')">
+      <div class="toggle-dot"></div>
+      <div class="toggle-label">${h.label}<br><span style="font-size:0.6rem;opacity:0.6;">${h.labelCN}</span></div>
+      <div class="toggle-tai">+${h.tai}</div>
+    </div>
+  `).join('');
+}
+
+function toggleElement(id) {
+  if (state.activeElements.has(id)) {
+    state.activeElements.delete(id);
+  } else {
+    // Remove mutex conflicts
+    (MUTEX[id] || []).forEach(m => state.activeElements.delete(m));
+    state.activeElements.add(id);
+  }
+  // zimo adds its tai via winType, handled in calc
+  renderHandElements();
+  updatePreview();
+}
+
+// ─── SELECTS ─────────────────────────────────────────────────────────────────
+function renderWinnerSelect() {
+  const sel = document.getElementById('winnerSelect');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">— Select winner —</option>' +
+    state.players.map((p, i) => `<option value="${i}" ${cur==i?'selected':''}>${p}</option>`).join('');
+}
+
+function renderDiscarderSelect() {
+  const winner = document.getElementById('winnerSelect').value;
+  const sel = document.getElementById('discarderSelect');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">— Select discarder —</option>' +
+    state.players.map((p, i) => {
+      if (String(i) === String(winner)) return '';
+      return `<option value="${i}" ${cur==i?'selected':''}>${p}</option>`;
+    }).join('');
+}
+
+// ─── WIN TYPE ────────────────────────────────────────────────────────────────
+document.getElementById('winType').addEventListener('change', function() {
+  const isDiscard = this.value === 'discard';
+  document.getElementById('discarderSection').style.display = isDiscard ? '' : 'none';
+  // Remove zimo from active if switching away
+  updatePreview();
+});
+
+document.getElementById('winnerSelect').addEventListener('change', function() {
+  renderDiscarderSelect();
+  updatePreview();
+});
+
+document.getElementById('discarderSelect').addEventListener('change', updatePreview);
+
+// ─── HAND TYPE ───────────────────────────────────────────────────────────────
+function onHandTypeChange() {
+  const isSpecial = document.getElementById('handType').value === 'special';
+  document.getElementById('specialSection').style.display = isSpecial ? '' : 'none';
+  document.getElementById('normalSection').style.display = isSpecial ? 'none' : '';
+  document.getElementById('specialTag').classList.toggle('show', isSpecial);
+  updatePreview();
+}
+
+// ─── COUNTERS ────────────────────────────────────────────────────────────────
+function adjustCounter(key, delta) {
+  state.counters[key] = Math.max(0, (state.counters[key] || 0) + delta);
+  document.getElementById(key + 'Val').textContent = state.counters[key];
+  updatePreview();
+}
+
+// ─── TAI CALCULATION ─────────────────────────────────────────────────────────
+function calcTai() {
+  const isSpecial = document.getElementById('handType').value === 'special';
+  if (isSpecial) {
+    const sh = document.getElementById('specialHand').value;
+    return SPECIAL_HANDS[sh] || 0;
+  }
+
+  let tai = 0;
+  HAND_ELEMENTS.forEach(h => {
+    if (state.activeElements.has(h.id)) tai += h.tai;
+  });
+  // Zimo adds 1
+  if (document.getElementById('winType').value === 'zimo') tai += 1;
+  // Flowers + animals
+  tai += state.counters.flowers;
+  tai += state.counters.animals;
+  return tai;
+}
+
+function getStake() {
+  const v = parseFloat(document.getElementById('stakeInput').value);
+  return isNaN(v) || v <= 0 ? 1 : v;
+}
+
+function taiToPayout(tai) {
+  if (tai <= 0) return 0;
+  return +(Math.pow(2, tai - 1) * getStake()).toFixed(2);
+}
+
+// ─── PREVIEW ─────────────────────────────────────────────────────────────────
+function updatePreview() {
+  const tai = calcTai();
+  const payout = taiToPayout(tai);
+
+  document.getElementById('taiCount').textContent = tai;
+  document.getElementById('basePayoutDisplay').textContent = '$' + payout;
+
+  const warning = document.getElementById('taiWarning');
+  warning.classList.toggle('show', tai < 1);
+
+  // Payment breakdown
+  const winner = document.getElementById('winnerSelect').value;
+  const winType = document.getElementById('winType').value;
+  const discarder = document.getElementById('discarderSelect').value;
+  const breakdown = document.getElementById('paymentBreakdown');
+  const rowsEl = document.getElementById('paymentRows');
+  const submitBtn = document.getElementById('submitBtn');
+
+  const validWinner = winner !== '';
+  const validDiscard = winType === 'zimo' || (winType === 'discard' && discarder !== '' && discarder !== winner);
+  const validTai = tai >= 1;
+
+  submitBtn.disabled = !(validWinner && validDiscard && validTai);
+
+  if (!validWinner || !validDiscard) {
+    breakdown.classList.remove('show');
+    return;
+  }
+
+  breakdown.classList.add('show');
+
+  let rows = [];
+  let winnerTotal = 0;
+
+  if (winType === 'zimo') {
+    // Everyone pays
+    const dealerIdx = state.dealer;
+    const winnerIdx = parseInt(winner);
+    state.players.forEach((p, i) => {
+      if (i === winnerIdx) return;
+      const isDealerPaying = i === dealerIdx;
+      // In SG/MY zimo, dealer pays double
+      const amount = isDealerPaying ? payout * 2 : payout;
+      winnerTotal += amount;
+      rows.push({ from: p, to: state.players[winnerIdx], amount, note: isDealerPaying ? '(dealer×2)' : '' });
+    });
+  } else {
+    // Discard win: discarder pays double, others pay single
+    const winnerIdx = parseInt(winner);
+    const discarderIdx = parseInt(discarder);
+    state.players.forEach((p, i) => {
+      if (i === winnerIdx) return;
+      const isDiscarder = i === discarderIdx;
+      const amount = isDiscarder ? payout * 2 : payout;
+      winnerTotal += amount;
+      rows.push({ from: p, to: state.players[winnerIdx], amount, note: isDiscarder ? '(discarder×2)' : '' });
+    });
+  }
+
+  rowsEl.innerHTML = rows.map(r =>
+    `<div class="payment-row">
+      <span class="pays">${r.from} → ${r.to} <span style="color:var(--text-dim);font-size:0.6rem;">${r.note}</span></span>
+      <span class="amount-neg">−$${r.amount}</span>
+    </div>`
+  ).join('') +
+  `<div class="payment-row" style="background:var(--surface3);">
+    <span style="color:var(--gold-dim);font-size:0.65rem;letter-spacing:0.1em;">WINNER RECEIVES</span>
+    <span class="amount-pos">+$${winnerTotal}</span>
+  </div>`;
+}
+
+// ─── SUBMIT ───────────────────────────────────────────────────────────────────
+function submitRound() {
+  const tai = calcTai();
+  const payout = taiToPayout(tai);
+  const winner = parseInt(document.getElementById('winnerSelect').value);
+  const winType = document.getElementById('winType').value;
+  const discarder = winType === 'discard' ? parseInt(document.getElementById('discarderSelect').value) : -1;
+  const isSpecial = document.getElementById('handType').value === 'special';
+
+  // Build delta array
+  let delta = [0, 0, 0, 0];
+
+  if (winType === 'zimo') {
+    state.players.forEach((_, i) => {
+      if (i === winner) return;
+      const amount = i === state.dealer ? payout * 2 : payout;
+      delta[i] -= amount;
+      delta[winner] += amount;
+    });
+  } else {
+    state.players.forEach((_, i) => {
+      if (i === winner) return;
+      const amount = i === discarder ? payout * 2 : payout;
+      delta[i] -= amount;
+      delta[winner] += amount;
+    });
+  }
+
+  // Apply
+  delta.forEach((d, i) => state.scores[i] += d);
+
+  // Build history entry
+  const tags = [];
+  if (winType === 'zimo') tags.push('自摸 Zimo');
+  if (isSpecial) {
+    const sh = document.getElementById('specialHand').options[document.getElementById('specialHand').selectedIndex].text.split('—')[0].trim();
+    tags.push(sh);
+  } else {
+    HAND_ELEMENTS.forEach(h => { if (state.activeElements.has(h.id)) tags.push(h.label); });
+    if (state.counters.flowers > 0) tags.push(`${state.counters.flowers} Flower(s)`);
+    if (state.counters.animals > 0) tags.push(`${state.counters.animals} Animal(s)`);
+  }
+
+  const entry = {
+    round: state.round,
+    winner: state.players[winner],
+    winType,
+    discarder: winType === 'discard' ? state.players[discarder] : null,
+    tai,
+    payout,
+    tags,
+    delta: [...delta],
+  };
+  state.history.unshift(entry);
+
+  // Dealer rotation: if winner is dealer, dealer stays
+  if (winner !== state.dealer) {
+    state.dealer = (state.dealer + 1) % 4;
+  }
+  state.round++;
+
+  // Reset round inputs
+  document.getElementById('winnerSelect').value = '';
+  document.getElementById('discarderSelect').value = '';
+  document.getElementById('winType').value = 'discard';
+  document.getElementById('discarderSection').style.display = '';
+  document.getElementById('handType').value = 'normal';
+  onHandTypeChange();
+  state.activeElements.clear();
+  state.counters = { flowers: 0, animals: 0 };
+  document.getElementById('flowersVal').textContent = '0';
+  document.getElementById('animalsVal').textContent = '0';
+  renderHandElements();
+
+  renderPlayerSetup();
+  renderWinnerSelect();
+  renderDiscarderSelect();
+  renderScoreboard();
+  renderHistory();
+  updatePreview();
+  saveState();
+}
+
+// ─── SCOREBOARD ───────────────────────────────────────────────────────────────
+function renderScoreboard() {
+  document.getElementById('roundNum').textContent = state.round;
+  document.getElementById('dealerWind').textContent = WINDS[Math.floor((state.round - 1) / 4) % 4] + ' Round';
+
+  // Sort by score desc
+  const ranked = state.players.map((p, i) => ({ p, i, s: state.scores[i] }))
+    .sort((a, b) => b.s - a.s);
+
+  document.getElementById('scoreboard').innerHTML = ranked.map((r, rank) => {
+    const wind = WIND_SHORT[(r.i - state.dealer + 4) % 4];
+    const net = r.s;
+    const cls = net > 0 ? 'pos' : net < 0 ? 'neg' : 'zero';
+    const sign = net > 0 ? '+' : '';
+    return `<div class="score-row ${r.i === state.dealer ? 'is-dealer' : ''}">
+      <span class="rank">${rank + 1}</span>
+      <span class="name">${r.p}${r.i === state.dealer ? ' <span style="font-size:0.6rem;color:var(--gold-dim);">庄</span>' : ''}</span>
+      <span class="wind">${wind}</span>
+      <span class="net ${cls}">${sign}$${net}</span>
+    </div>`;
+  }).join('');
+}
+
+// ─── HISTORY ─────────────────────────────────────────────────────────────────
+function renderHistory() {
+  const el = document.getElementById('historyList');
+  if (state.history.length === 0) {
+    el.innerHTML = '<div class="empty-history">No rounds played yet</div>';
+    return;
+  }
+  el.innerHTML = state.history.map(h => `
+    <div class="history-entry">
+      <div class="round-num">R${h.round}</div>
+      <div class="round-desc">
+        <strong>${h.winner}</strong> wins via ${h.winType === 'zimo' ? '自摸' : `${h.discarder}'s discard`}
+        <div class="hand-tags">${h.tags.map(t => `<span class="hand-tag">${t}</span>`).join('')}</div>
+      </div>
+      <div class="round-tai">+$${h.payout}<br><span style="font-size:0.6rem;color:var(--gold-dim);">${h.tai} tai</span></div>
+    </div>
+  `).join('');
+}
+
+// ─── RESET ───────────────────────────────────────────────────────────────────
+function resetGame() {
+  if (!confirm('Reset the entire game? All scores will be cleared.')) return;
+  state.scores = [0, 0, 0, 0];
+  state.dealer = 0;
+  state.round = 1;
+  state.history = [];
+  state.activeElements.clear();
+  state.counters = { flowers: 0, animals: 0 };
+  document.getElementById('flowersVal').textContent = '0';
+  document.getElementById('animalsVal').textContent = '0';
+  document.getElementById('winnerSelect').value = '';
+  renderHandElements();
+  renderPlayerSetup();
+  renderWinnerSelect();
+  renderDiscarderSelect();
+  renderScoreboard();
+  renderHistory();
+  updatePreview();
+  saveState();
+}
+
+// ─── BOOT ────────────────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
